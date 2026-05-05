@@ -1,0 +1,20 @@
+# npm libraries required for this React-only project.
+react
+react-dom
+react-scripts
+typescript
+web-vitals
+express
+cors
+dotenv
+node-fetch
+
+@testing-library/react
+@testing-library/jest-dom
+@testing-library/user-event
+@testing-library/dom
+
+@types/react
+@types/react-dom
+@types/jest
+@types/node

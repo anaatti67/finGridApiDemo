@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Fingrid Open Data React App — Documentation</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; color: #1e293b; line-height: 1.6; padding: 40px 56px; max-width: 860px; margin: 0 auto; }
+  h1 { font-size: 22px; color: #0f172a; margin-bottom: 4px; }
+  h2 { font-size: 16px; color: #0f172a; margin: 28px 0 8px; border-bottom: 1.5px solid #e2e8f0; padding-bottom: 4px; }
+  h3 { font-size: 13px; color: #334155; margin: 18px 0 6px; }
+  p { margin-bottom: 10px; }
+  .subtitle { color: #64748b; font-size: 12px; margin-bottom: 24px; }
+  code { background: #f1f5f9; border-radius: 3px; padding: 1px 5px; font-family: 'Consolas', monospace; font-size: 12px; color: #0f172a; }
+  pre { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 5px; padding: 12px 16px; margin: 10px 0 16px; font-family: 'Consolas', monospace; font-size: 12px; color: #0f172a; white-space: pre-wrap; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 16px; font-size: 12px; }
+  th { background: #f1f5f9; text-align: left; padding: 7px 10px; border: 1px solid #cbd5e1; font-weight: 600; }
+  td { padding: 6px 10px; border: 1px solid #e2e8f0; vertical-align: top; }
+  tr:nth-child(even) td { background: #f8fafc; }
+  ul, ol { padding-left: 20px; margin-bottom: 10px; }
+  li { margin-bottom: 4px; }
+  .badge { display: inline-block; background: #dbeafe; color: #1e40af; border-radius: 3px; padding: 1px 7px; font-size: 11px; font-weight: 600; }
+  .badge-green { background: #dcfce7; color: #166534; }
+  .badge-orange { background: #ffedd5; color: #9a3412; }
+  .section-note { background: #f8fafc; border-left: 3px solid #3b82f6; padding: 8px 12px; margin: 10px 0; font-size: 12px; color: #334155; }
+  .component-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
+  .component-card { border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px 14px; }
+  .component-card h4 { font-size: 12px; font-weight: 700; color: #0f172a; margin-bottom: 4px; }
+  .component-card p { font-size: 11.5px; color: #475569; margin: 0; }
+  @media print { body { padding: 20px 30px; } }
+</style>
+</head>
+<body>
+
+<h1>Fingrid Open Data React App</h1>
+<p class="subtitle">Programming Assignment Documentation (Made by AI) &mdash; May 2026</p>
+
+<h2>1. Overview</h2>
+<p>
+  This web application retrieves Finnish electricity <strong>production</strong> data from the
+  <a href="https://data.fingrid.fi">Fingrid Open Data API</a> and presents it through interactive
+  summary statistics, a colour-coded multi-series line chart, and a sortable data table.
+</p>
+<p>
+  A lightweight Node.js/Express <strong>proxy server</strong> sits between the browser and the
+  Fingrid API. This keeps the API key server-side (never exposed to the browser) and avoids
+  browser CORS restrictions.
+</p>
+
+<h2>2. Datasets Used</h2>
+<table>
+  <thead><tr><th>Dataset ID</th><th>Name</th><th>Resolution</th><th>Typical range</th></tr></thead>
+  <tbody>
+    <tr><td><code>245</code></td><td>Wind power production (Finland)</td><td>15 min</td><td>0 – 4 500 MW</td></tr>
+    <tr><td><code>247</code></td><td>Nuclear power production (Finland)</td><td>15 min</td><td>0 – 4 400 MW (normally near max)</td></tr>
+  </tbody>
+</table>
+<div class="section-note">
+  Both datasets are production-only. Nuclear typically shows a near-flat line close to its maximum
+  capacity; a drop to near 0 indicates a planned maintenance outage.
+</div>
+
+<h2>3. Architecture</h2>
+<pre>Browser (React, port 3000)
+        │
+        │  GET /api/data?datasets=245,247&amp;startTime=...&amp;endTime=...
+        ▼
+Express Proxy (Node.js, port 3001)
+        │
+        │  Adds x-api-key header, forwards to Fingrid
+        ▼
+Fingrid Open Data API  (https://data.fingrid.fi/api/data)</pre>
+
+<h3>Data flow</h3>
+<ol>
+  <li>User picks a date range and clicks <strong>Load data</strong>.</li>
+  <li><code>App.tsx</code> calls <code>fetchTimeseriesData()</code> in <code>fingridApi.ts</code>.</li>
+  <li>The service builds a URL and fetches <code>/api/data</code> on the proxy.</li>
+  <li>The proxy injects the <code>FINGRID_API_KEY</code> and forwards the request to Fingrid.</li>
+  <li>The JSON response (up to 1 000 data points) is returned to the browser.</li>
+  <li>React state is updated; all four UI sections re-render.</li>
+</ol>
+
+<h2>4. Project Structure</h2>
+<pre>my-fingrid/
+├── server/
+│   └── index.js          Express proxy server
+├── src/
+│   ├── App.tsx            Root component — state, controls, data flow
+│   ├── services/
+│   │   └── fingridApi.ts  API client (types, request builder, error handling)
+│   └── components/
+│       ├── StatsPanel.tsx  Summary statistics cards
+│       ├── LineChart.tsx   SVG line chart (multi-series, legend, Y-axis)
+│       ├── DataTable.tsx   Latest 20 data points table
+│       └── PivotTable.tsx  Pivot view — one row per time period
+├── .env                   (not committed) — contains FINGRID_API_KEY
+├── requirements.txt       npm libraries used
+└── README.md</pre>
+
+<h2>5. Components</h2>
+<div class="component-grid">
+  <div class="component-card">
+    <h4>StatsPanel</h4>
+    <p>Displays four KPI cards: average, maximum, minimum (in MW) and total sample count. Computed from all loaded data points combined.</p>
+  </div>
+  <div class="component-card">
+    <h4>LineChart</h4>
+    <p>Pure SVG chart. Groups points by <code>datasetId</code> and draws a separate coloured line per dataset. Includes Y-axis MW labels (min/25%/50%/75%/max), an overall average dashed line, and a legend. Wind = cyan, nuclear = orange.</p>
+  </div>
+  <div class="component-card">
+    <h4>DataTable</h4>
+    <p>Shows the 20 most recent data points sorted newest-first. Columns: dataset ID, start time, end time, value (MW). Used when "One row per time period" is unchecked.</p>
+  </div>
+  <div class="component-card">
+    <h4>PivotTable</h4>
+    <p>Shown when "One row per time period" is checked. Each row is a time period; each dataset becomes its own column, making it easy to compare wind and nuclear side by side.</p>
+  </div>
+</div>
+
+<h2>6. API Key Setup</h2>
+<ol>
+  <li>Register at <code>https://data.fingrid.fi</code> and generate a personal API key.</li>
+  <li>Create a file called <code>.env</code> in the project root:</li>
+</ol>
+<pre>FINGRID_API_KEY=your_api_key_here</pre>
+<div class="section-note">
+  Do not commit the <code>.env</code> file. The key is only read by the proxy server
+  (<code>server/index.js</code>) and is never sent to the browser.
+</div>
+
+<h2>7. Installation and Running</h2>
+<pre># 1. Install dependencies
+npm install
+
+# 2. Start the proxy (Terminal 1)
+npm run server
+# → Fingrid proxy listening on http://localhost:3001
+
+# 3. Start the React dev server (Terminal 2)
+npm start
+# → App available at http://localhost:3000</pre>
+
+<h2>8. Example Run</h2>
+<ol>
+  <li>Open <code>http://localhost:3000</code>. The header shows "Showing datasets: 245, 247".</li>
+  <li>Set <strong>Start date</strong> to <code>2026-04-28</code> and <strong>End date</strong> to <code>2026-04-30</code>.</li>
+  <li>Leave "One row per time period" unchecked. Click <strong>Load data</strong>.</li>
+</ol>
+<p><strong>Expected result:</strong></p>
+<ul>
+  <li>Status bar shows e.g. "Loaded 288 points (total: 288)".</li>
+  <li>KPI cards show average ~2 200 MW, max ~4 300 MW, min ~50 MW (depending on wind conditions).</li>
+  <li>Chart shows a <span class="badge">cyan</span> wind line (volatile) and an <span class="badge badge-orange">orange</span> nuclear line (near-flat).</li>
+  <li>Table shows the 20 most recent rows with timestamps and MW values.</li>
+</ul>
+
+<h2>9. Error Handling</h2>
+<table>
+  <thead><tr><th>Situation</th><th>Where handled</th><th>User-visible behaviour</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>Missing <code>FINGRID_API_KEY</code></td>
+      <td><code>server/index.js</code></td>
+      <td>HTTP 500 with message "Missing FINGRID_API_KEY on server." shown in the UI</td>
+    </tr>
+    <tr>
+      <td>Network / upstream failure</td>
+      <td><code>server/index.js</code></td>
+      <td>HTTP 502 "Proxy error" with detail message</td>
+    </tr>
+    <tr>
+      <td>Invalid date range</td>
+      <td><code>App.tsx</code></td>
+      <td>Validated before fetch; "Start date must be before the end date."</td>
+    </tr>
+    <tr>
+      <td>Empty dataset field</td>
+      <td><code>App.tsx</code></td>
+      <td>"Enter at least one dataset ID." — no fetch made</td>
+    </tr>
+    <tr>
+      <td>Non-OK HTTP from Fingrid</td>
+      <td><code>fingridApi.ts</code></td>
+      <td>Error thrown with status code; message shown in UI</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>10. Libraries Used</h2>
+<table>
+  <thead><tr><th>Library</th><th>Purpose</th></tr></thead>
+  <tbody>
+    <tr><td><code>react</code>, <code>react-dom</code></td><td>UI framework</td></tr>
+    <tr><td><code>typescript</code></td><td>Type safety</td></tr>
+    <tr><td><code>react-scripts</code></td><td>Build toolchain (Create React App)</td></tr>
+    <tr><td><code>express</code></td><td>Proxy server</td></tr>
+    <tr><td><code>cors</code></td><td>CORS middleware for the proxy</td></tr>
+    <tr><td><code>dotenv</code></td><td>Load <code>.env</code> variables into Node.js</td></tr>
+    <tr><td><code>node-fetch</code></td><td>HTTP client for the proxy (Node.js fetch polyfill)</td></tr>
+    <tr><td><code>web-vitals</code></td><td>Core web vitals reporting</td></tr>
+  </tbody>
+</table>
+
+</body>
+</html>
